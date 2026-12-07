@@ -1,0 +1,27 @@
+{
+  "_comment": "Dental Clinic Sense: საწყისი მონაცემები clinicsense.ge-ს კონტენტიდან (src/content/services.ts, doctors.ts, offers.ts). ხანგრძლივობები და ფასი 0 დროებითია, კლინიკამ უნდა დაადასტუროს. სალომე ცისკარავა კლინიკური დირექტორია და ექიმების სიაში არ არის.",
+  "services": [
+    { "name": "კონსულტაცია", "duration": 30, "price": 0, "description": "პირველადი გასინჯვა და მკურნალობის გეგმა" },
+    { "name": "პროფესიული ჰიგიენა (წმენდა)", "duration": 60, "price": 0, "description": null },
+    { "name": "გათეთრება + წმენდა", "duration": 90, "price": 350, "description": "White Image + iBright LED, აქცია" },
+    { "name": "კარიესის მკურნალობა (ბჟენი)", "duration": 60, "price": 0, "description": null },
+    { "name": "არხების მკურნალობა", "duration": 90, "price": 0, "description": null },
+    { "name": "კბილის ამოღება", "duration": 45, "price": 0, "description": null },
+    { "name": "იმპლანტის ჩადგმა", "duration": 90, "price": 0, "description": "2 იმპლანტზე −10%, 3 იმპლანტზე −20% (აქცია)" },
+    { "name": "ვინირი / გვირგვინი", "duration": 60, "price": 0, "description": null },
+    { "name": "ბავშვთა სტომატოლოგია", "duration": 45, "price": 0, "description": "სკოლის მოსწავლეებს ფასდაკლება" },
+    { "name": "ორთოდონტიული კონსულტაცია", "duration": 30, "price": 0, "description": "უფასო კონსულტაცია" },
+    { "name": "ბრეკეტ-სისტემა ორივე ყბაზე", "duration": 120, "price": 1000, "description": "აქცია" }
+  ],
+  "specialists": [
+    { "firstName": "სესილი", "lastName": "ბარკალაია", "specialty": "ბავშვთა და მოზრდილთა თერაპევტი, პირის ღრუს ქირურგი", "color": "#6b8fb3" },
+    { "firstName": "ანი", "lastName": "ხუციშვილი", "specialty": "ბავშვთა და მოზრდილთა თერაპევტი, პირის ღრუს ქირურგი", "color": "#8b6f5c" },
+    { "firstName": "ნათია", "lastName": "ბედინაშვილი", "specialty": "სტომატოლოგი", "color": "#5f9e8f" },
+    { "firstName": "ნინო", "lastName": "ძოწენიძე", "specialty": "თერაპევტ-ქირურგი", "color": "#b38b6b" },
+    { "firstName": "ეკა", "lastName": "სესაძე", "specialty": "თერაპევტი, პირის ღრუს ექსპერტი", "color": "#9a7bb0" },
+    { "firstName": "თეონა", "lastName": "შეყლაშვილი", "specialty": "ბავშვთა და მოზრდილთა თერაპევტი, პირის ღრუს ქირურგი", "color": "#c27c7c" }
+  ],
+  "settings": {
+    "sms.clinicName": "Dental Clinic Sense"
+  }
+}
