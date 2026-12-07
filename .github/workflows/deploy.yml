@@ -8,7 +8,6 @@ on:
   push:
     branches:
       - main
-      - claude/project-thread-u1png6  # first deploy before PR 2 merges; remove after merge
   workflow_dispatch:
 
 permissions:
