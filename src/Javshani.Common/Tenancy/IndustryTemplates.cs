@@ -28,8 +28,10 @@ public static class IndustryTemplates
 
     public static readonly IndustryTemplate Dental = new(
         Industry.Dental,
+        // Recall ჯერ ეპილაციის 21-დღიან ლოგიკაზეა, ამიტომ სტომატოლოგიაში გამორთულია,
+        // სანამ ზოგად (სერვისზე მიბმული ინტერვალის) ვერსიას არ გავაკეთებთ.
         [
-            ModuleKeys.Recall, ModuleKeys.Discounts, ModuleKeys.Reviews, ModuleKeys.Commission,
+            ModuleKeys.Discounts, ModuleKeys.Reviews, ModuleKeys.Commission,
             ModuleKeys.TreatmentPlans, ModuleKeys.Odontogram, ModuleKeys.MedicalRecord,
             ModuleKeys.Files, ModuleKeys.Consents, ModuleKeys.LabOrders
         ],
