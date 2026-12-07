@@ -30,12 +30,14 @@ az deployment group create -g javshani -f infra/main.bicep \
 
 ## 2. კოდის გაშვება (GitHub Actions)
 
-1. Web App → Overview → **Download publish profile**.
-2. GitHub → Settings → Secrets and variables → Actions:
-   - secret `AZURE_WEBAPP_PUBLISH_PROFILE` = ფაილის შიგთავსი
-   - variable `AZURE_WEBAPP_NAME` = `webAppName` (deployment-ის output)
-3. Actions → **Deploy to Azure App Service** → Run workflow.
-4. შემოწმება: `https://<webAppName>.azurewebsites.net/health` → `ok`.
+`main`-ში ყოველი push ავტომატურად აგზავნის API-ს Azure-ზე (`.github/workflows/deploy.yml`).
+შესვლა OIDC-ით ხდება: managed identity `javshani-github` (რესურს-ჯგუფში `javshani`) ენდობა ამ რეპოს
+branch-ებს federated credential-ით და აქვს მხოლოდ Website Contributor როლი Web App-ზე. GitHub-ში საიდუმლო არ ინახება.
+
+ახალი branch-იდან deploy-ისთვის: identity → Federated credentials → დაამატეთ subject
+`repo:shavidze/verve-reservation-system-api:ref:refs/heads/<branch>`.
+
+შემოწმება: `https://<webAppName>.azurewebsites.net/health` → `ok`.
 
 ## 3. ორგანიზაციის შექმნა
 
