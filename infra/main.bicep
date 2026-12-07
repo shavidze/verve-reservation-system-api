@@ -1,7 +1,7 @@
 // Javshani-ის Azure ინფრასტრუქტურა: SQL Server + კატალოგის ბაზა, App Service (Linux, .NET 10).
 // ორგანიზაციების ბაზებს თვითონ აპი ქმნის (`tenant create`), Tenancy:NewDatabaseOptions-ით.
 //
-//   az group create -n javshani -l westeurope
+//   az group create -n javshani -l polandcentral
 //   az deployment group create -g javshani -f infra/main.bicep -p frontendOrigins='["https://app.example.ge"]'
 //
 // SQL-ის და JWT-ის საიდუმლოებები ავტომატურად გენერირდება და მხოლოდ App Service-ის პარამეტრებში ინახება.
@@ -41,6 +41,10 @@ var webAppName = '${prefix}-api-${suffix}'
 var poolName = '${prefix}-pool'
 var catalogDbName = '${prefix}-catalog'
 var sqlHost = '${sqlServerName}${environment().suffixes.sqlServerHostname}'
+var corsSettings = [for (origin, i) in frontendOrigins: {
+  name: 'AllowedOrigins__${i}'
+  value: origin
+}]
 var connectionTail = 'Persist Security Info=False;User ID=${sqlAdminLogin};Password=${sqlAdminPassword};MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;'
 
 resource sqlServer 'Microsoft.Sql/servers@2021-11-01' = {
@@ -132,7 +136,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'Jwt__SecretKey', value: jwtSecret }
         { name: 'SmsOffice__ApiKey', value: smsOfficeApiKey }
         { name: 'SmsOffice__Sender', value: smsSender }
-      ], [for (origin, i) in frontendOrigins: { name: 'AllowedOrigins__${i}', value: origin }])
+      ], corsSettings)
     }
   }
 }

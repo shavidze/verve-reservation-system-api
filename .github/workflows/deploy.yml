@@ -1,14 +1,25 @@
 name: Deploy to Azure App Service
 
-# ხელით გაშვება (Actions → Deploy → Run workflow). App Service იქმნება infra/main.bicep-ით.
-# საჭიროა: repo variable AZURE_WEBAPP_NAME და secret AZURE_WEBAPP_PUBLISH_PROFILE (იხ. infra/README.md).
-# Verve-ის App Service-ს (tline-api) ეს workflow არ ეხება.
+# Deploys on every push to main, or manually (Actions -> Run workflow).
+# Infrastructure comes from infra/main.bicep. Login uses OIDC with the managed identity
+# javshani-github (federated credential per branch), so no secret is stored in GitHub.
+# The IDs below are identifiers, not secrets. This workflow never touches Verve's App Service (tline-api).
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
 
 env:
   DOTNET_VERSION: '10.0.x'
-  AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+  AZURE_CLIENT_ID: 2e6bad5b-e31d-46e6-9c4f-b6014020e10b
+  AZURE_TENANT_ID: 3563a6b2-8de7-4941-8a25-0d5c2f913045
+  AZURE_SUBSCRIPTION_ID: 41300176-f9d7-4979-bdc5-bcf9eb852bff
+  AZURE_WEBAPP_NAME: javshani-api-u36xp7t52waic
   PUBLISH_DIR: ./publish
 
 jobs:
@@ -36,9 +47,15 @@ jobs:
              --no-build
              --output ${{ env.PUBLISH_DIR }}
 
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: ${{ env.PUBLISH_DIR }}
