@@ -145,6 +145,11 @@ public class ClientService : IClientService
         var client = await _db.Client.FindAsync(id)
             ?? throw new NotFoundException("კლიენტი", id);
 
+        var hasHistory = await _db.Appointment.AnyAsync(a => a.ClientId == id)
+            || await _db.EpilationReminderCall.AnyAsync(c => c.ClientId == id);
+        if (hasHistory)
+            throw new ConflictException("კლიენტს ჯავშნები აქვს, ამიტომ ვერ წაიშლება");
+
         _db.Client.Remove(client);
         await _db.SaveChangesAsync();
     }

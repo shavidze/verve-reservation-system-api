@@ -34,6 +34,7 @@ public class ClientsController : BaseApiController
         => OkResponse(await _clientService.UpdateClientAsync(id, request));
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "SUPERADMIN")]
     public async Task<ActionResult<ApiResponse<bool>>> DeleteClient(int id)
     {
         await _clientService.DeleteClientAsync(id);
