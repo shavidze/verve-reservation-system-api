@@ -35,7 +35,8 @@ az deployment group create -g javshani -f infra/main.bicep \
 branch-ებს federated credential-ით და აქვს მხოლოდ Website Contributor როლი Web App-ზე. GitHub-ში საიდუმლო არ ინახება.
 
 ახალი branch-იდან deploy-ისთვის: identity → Federated credentials → დაამატეთ subject
-`repo:shavidze/verve-reservation-system-api:ref:refs/heads/<branch>`.
+`repo:shavidze@23502763/verve-reservation-system-api@1487181507:ref:refs/heads/<branch>`
+(GitHub-ი ახლა subject-ში owner/repo ID-ებსაც აგზავნის).
 
 შემოწმება: `https://<webAppName>.azurewebsites.net/health` → `ok`.
 
