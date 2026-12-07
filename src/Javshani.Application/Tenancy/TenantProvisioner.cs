@@ -72,6 +72,7 @@ public partial class TenantProvisioner
             ?? throw new InvalidOperationException("ახლად შექმნილი ორგანიზაცია კატალოგში ვერ მოიძებნა");
 
         _logger.LogInformation("{Tenant}: ბაზის შექმნა და მიგრაცია", info.Slug);
+        await DatabaseInitializer.EnsureTenantDatabaseAsync(_services, info, ct);
         await DatabaseInitializer.MigrateTenantAsync(_services, info, ct);
 
         using (var scope = _services.CreateScope())
@@ -124,6 +125,10 @@ public partial class TenantProvisioner
 
     private async Task SeedFromFileAsync(TenantDbContext db, string path, CancellationToken ct)
     {
+        // ფარდობითი გზა: ჯერ მიმდინარე საქაღალდე, შემდეგ აპის საქაღალდე (publish-ში seeds/ იქ დევს)
+        if (!Path.IsPathRooted(path) && !File.Exists(path))
+            path = Path.Combine(AppContext.BaseDirectory, path);
+
         await using var stream = File.OpenRead(path);
         var seed = await JsonSerializer.DeserializeAsync<TenantSeed>(stream, JsonOptions, ct)
             ?? throw new InvalidOperationException($"seed ფაილი ცარიელია: {path}");

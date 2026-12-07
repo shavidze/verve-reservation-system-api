@@ -10,6 +10,15 @@ public class TenancyOptions
     /// </summary>
     public string TenantConnectionTemplate { get; set; } = string.Empty;
 
+    /// <summary>
+    /// ახალი ორგანიზაციის ბაზის შექმნის პარამეტრები (CREATE DATABASE-ის ბოლო ნაწილი).
+    /// ცარიელი: ბაზას EF ქმნის ნაგულისხმევი პარამეტრებით (ლოკალურად ასე სჯობს).
+    /// Azure SQL-ზე აუცილებლად მიუთითეთ, თორემ ბაზა ძვირ ნაგულისხმევ ტარიფზე შეიქმნება. მაგ.:
+    /// "(EDITION = 'Basic', SERVICE_OBJECTIVE = 'Basic')" ან
+    /// "(SERVICE_OBJECTIVE = ELASTIC_POOL(name = [javshani-pool]))".
+    /// </summary>
+    public string NewDatabaseOptions { get; set; } = string.Empty;
+
     /// <summary>რამდენ ხანს ინახება ორგანიზაციების სია მეხსიერებაში.</summary>
     public int CacheSeconds { get; set; } = 60;
 
