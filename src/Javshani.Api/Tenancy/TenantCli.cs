@@ -1,5 +1,6 @@
 namespace Javshani.Api.Tenancy;
 
+using Microsoft.EntityFrameworkCore;
 using Javshani.Application.Tenancy;
 using Javshani.Common.Tenancy;
 using Javshani.Persistence;
@@ -30,8 +31,12 @@ public static class TenantCli
                 await CreateAsync(services, ParseOptions(args[1..]));
                 break;
 
+            case "branding":
+                await SetBrandingAsync(services, ParseOptions(args[1..]));
+                break;
+
             default:
-                Console.WriteLine("გამოყენება: tenant migrate | tenant create --slug <slug> --name <name> --industry <aesthetics|dental> --admin <username> [--admin-name <name>] [--host <host>]... [--seed <file.json>]");
+                Console.WriteLine("გამოყენება: tenant migrate | tenant create --slug <slug> --name <name> --industry <aesthetics|dental> --admin <username> [--admin-name <name>] [--host <host>]... [--seed <file.json>] | tenant branding --slug <slug> [--logo-url <url>] [--primary-color <hex>] [--address <text>] [--phone <text>] [--sms-sender <name>] [--public-url <url>]  (empty value clears)");
                 break;
         }
     }
@@ -61,6 +66,33 @@ public static class TenantCli
         var tenant = await provisioner.CreateAsync(request);
         Console.WriteLine($"შეიქმნა: {tenant.Name} ({tenant.Slug}), მოდულები: {string.Join(", ", tenant.Modules)}");
     }
+
+    /// <summary>Updates branding fields; only the options given change, and an empty value clears a field.</summary>
+    private static async Task SetBrandingAsync(IServiceProvider services, ILookup<string, string> options)
+    {
+        var slug = options["slug"].FirstOrDefault() ?? throw new ArgumentException("--slug is required");
+
+        using var scope = services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        var tenant = await catalog.Tenant.FirstOrDefaultAsync(t => t.Slug == slug)
+            ?? throw new ArgumentException($"tenant '{slug}' not found");
+
+        string? Value(string key, string? current) =>
+            options[key].Any() ? NullIfEmpty(options[key].First()) : current;
+
+        tenant.LogoUrl = Value("logo-url", tenant.LogoUrl);
+        tenant.PrimaryColor = Value("primary-color", tenant.PrimaryColor);
+        tenant.Address = Value("address", tenant.Address);
+        tenant.Phone = Value("phone", tenant.Phone);
+        tenant.SmsSender = Value("sms-sender", tenant.SmsSender);
+        tenant.PublicUrl = Value("public-url", tenant.PublicUrl);
+        tenant.UpdatedAt = DateTime.UtcNow;
+
+        await catalog.SaveChangesAsync();
+        Console.WriteLine($"Updated branding for {tenant.Slug}. Running API instances pick it up within the catalog cache time.");
+    }
+
+    private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static ILookup<string, string> ParseOptions(string[] args)
     {
