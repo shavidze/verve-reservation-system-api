@@ -2,7 +2,9 @@ namespace Javshani.Application.DTOs.Payments;
 
 public record MarkPaymentRequest(
     int AppointmentId,
-    string PaymentMethod
+    string PaymentMethod,
+    /// <summary>Amount actually paid. When null, the services' price minus any discount is used.</summary>
+    decimal? Amount = null
 );
 
 public record BatchMarkPaymentRequest(
