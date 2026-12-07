@@ -44,8 +44,11 @@ public class PaymentService : IPaymentService
             .FirstOrDefaultAsync(ad => ad.AppointmentId == request.AppointmentId);
         var discountAmount = existingDiscount?.DiscountAmount ?? 0m;
 
+        if (request.Amount is < 0)
+            throw new ValidationException("amount", "თანხა არ შეიძლება იყოს უარყოფითი");
+
         appointment.PaymentMethod = newMethod;
-        appointment.PaymentAmount = Math.Max(0, grossTotal - discountAmount);
+        appointment.PaymentAmount = request.Amount ?? Math.Max(0, grossTotal - discountAmount);
         appointment.PaidAt = DateTime.UtcNow;
         appointment.UpdatedAt = DateTime.UtcNow;
 
