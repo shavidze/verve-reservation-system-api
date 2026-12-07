@@ -144,6 +144,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
+    app.MapGet("/health", () => Results.Ok("ok")).AllowAnonymous();
 
     Log.Information("Javshani API starting on {Urls}", app.Urls);
     app.Run();

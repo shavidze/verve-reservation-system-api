@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- seed ფაილები publish-ში, რომ tenant create სერვერზეც იმუშაოს -->
+    <None Include="..\..\seeds\**\*.json" Link="seeds\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Javshani.Application\Javshani.Application.csproj" />
     <ProjectReference Include="..\Javshani.Infrastructure\Javshani.Infrastructure.csproj" />
     <ProjectReference Include="..\Javshani.Persistence\Javshani.Persistence.csproj" />

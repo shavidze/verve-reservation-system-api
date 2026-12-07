@@ -1,13 +1,14 @@
 name: Deploy to Azure App Service
 
-# ავტომატური deploy გამორთულია: ეს რეპო ახალი პლატფორმაა და Verve-ის
-# Azure App Service-ზე (tline-api) არ უნდა გავიდეს. ჩართეთ, როცა ახალი App Service შეიქმნება.
+# ხელით გაშვება (Actions → Deploy → Run workflow). App Service იქმნება infra/main.bicep-ით.
+# საჭიროა: repo variable AZURE_WEBAPP_NAME და secret AZURE_WEBAPP_PUBLISH_PROFILE (იხ. infra/README.md).
+# Verve-ის App Service-ს (tline-api) ეს workflow არ ეხება.
 on:
   workflow_dispatch:
 
 env:
   DOTNET_VERSION: '10.0.x'
-  AZURE_WEBAPP_NAME: javshani-api  # TODO: ახალი App Service-ის სახელი
+  AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
   PUBLISH_DIR: ./publish
 
 jobs:
