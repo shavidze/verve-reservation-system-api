@@ -20,7 +20,7 @@ SQL-ის ადმინის პაროლი და JWT საიდუ�
 gh auth login                       # თუ რეპო ჯერ არ არის დაკლონილი
 gh repo clone shavidze/verve-reservation-system-api && cd verve-reservation-system-api
 
-az group create -n javshani -l westeurope
+az group create -n javshani -l polandcentral
 az deployment group create -g javshani -f infra/main.bicep \
   -p frontendOrigins='["https://<frontend-domain>"]' \
   --query properties.outputs
