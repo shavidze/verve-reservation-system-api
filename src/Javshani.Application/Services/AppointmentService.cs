@@ -475,6 +475,9 @@ public class AppointmentService : IAppointmentService
                     && !isSuperAdmin && appointment.StartTime > DateTime.UtcNow)
                     throw new ValidationException("status", "ღილაკი ჯავშნის დროის დადგომამდე ხელმისაწვდომი არ არის");
 
+                if (previousStatus == AppointmentStatus.Completed && await IsSubmittedToEhrAsync(id))
+                    throw new ConflictException("ვიზიტი EHR-ში გადაცემულია, ამიტომ სტატუსი ვერ შეიცვლება");
+
                 RecordChange("Status", previousStatus.ToString(), status.ToString());
                 appointment.Status = status;
 
@@ -809,10 +812,16 @@ public class AppointmentService : IAppointmentService
             .ToListAsync();
     }
 
+    private Task<bool> IsSubmittedToEhrAsync(int appointmentId)
+        => _db.VisitRecord.AnyAsync(r => r.AppointmentId == appointmentId && r.Status == VisitRecordStatus.Submitted);
+
     public async Task DeleteAppointmentAsync(int id)
     {
         var appointment = await _db.Appointment.FindAsync(id)
             ?? throw new NotFoundException("ჯავშანი", id);
+
+        if (await IsSubmittedToEhrAsync(id))
+            throw new ConflictException("ვიზიტი EHR-ში გადაცემულია, ამიტომ ვერ წაიშლება");
 
         _db.Appointment.Remove(appointment);
         await _db.SaveChangesAsync();

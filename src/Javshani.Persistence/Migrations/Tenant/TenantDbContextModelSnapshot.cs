@@ -249,6 +249,9 @@ namespace Javshani.Persistence.Migrations.Tenant
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -257,6 +260,9 @@ namespace Javshani.Persistence.Migrations.Tenant
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("HasNoPersonalNumber")
+                        .HasColumnType("bit");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -264,6 +270,10 @@ namespace Javshani.Persistence.Migrations.Tenant
 
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PersonalNumber")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
 
                     b.Property<string>("Phone")
                         .IsRequired()
@@ -274,6 +284,10 @@ namespace Javshani.Persistence.Migrations.Tenant
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PersonalNumber")
+                        .IsUnique()
+                        .HasFilter("[PersonalNumber] IS NOT NULL");
 
                     b.HasIndex("Phone")
                         .IsUnique();
@@ -537,6 +551,10 @@ namespace Javshani.Persistence.Migrations.Tenant
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("NcspCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(10,2)");
 
@@ -778,6 +796,99 @@ namespace Javshani.Persistence.Migrations.Tenant
                     b.ToTable("User");
                 });
 
+            modelBuilder.Entity("Javshani.Domain.Entities.VisitRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExemptReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ExternalNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("PrimaryDiagnosis")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("SecondaryDiagnoses")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("VisitRecord");
+                });
+
+            modelBuilder.Entity("Javshani.Domain.Entities.VisitRecordProcedure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NcspCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VisitRecordId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VisitRecordId");
+
+                    b.ToTable("VisitRecordProcedure");
+                });
+
             modelBuilder.Entity("Javshani.Domain.Entities.Appointment", b =>
                 {
                     b.HasOne("Javshani.Domain.Entities.Client", "Client")
@@ -971,6 +1082,28 @@ namespace Javshani.Persistence.Migrations.Tenant
                     b.Navigation("Specialist");
                 });
 
+            modelBuilder.Entity("Javshani.Domain.Entities.VisitRecord", b =>
+                {
+                    b.HasOne("Javshani.Domain.Entities.Appointment", "Appointment")
+                        .WithOne()
+                        .HasForeignKey("Javshani.Domain.Entities.VisitRecord", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+                });
+
+            modelBuilder.Entity("Javshani.Domain.Entities.VisitRecordProcedure", b =>
+                {
+                    b.HasOne("Javshani.Domain.Entities.VisitRecord", "VisitRecord")
+                        .WithMany("Procedures")
+                        .HasForeignKey("VisitRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("VisitRecord");
+                });
+
             modelBuilder.Entity("Javshani.Domain.Entities.Appointment", b =>
                 {
                     b.Navigation("AppointmentServices");
@@ -1018,6 +1151,11 @@ namespace Javshani.Persistence.Migrations.Tenant
                     b.Navigation("SpecialistServices");
 
                     b.Navigation("WorkingDates");
+                });
+
+            modelBuilder.Entity("Javshani.Domain.Entities.VisitRecord", b =>
+                {
+                    b.Navigation("Procedures");
                 });
 #pragma warning restore 612, 618
         }

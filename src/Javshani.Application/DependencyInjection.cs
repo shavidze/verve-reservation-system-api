@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IDiscountService, DiscountService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IVisitRecordService, VisitRecordService>();
         services.AddScoped<IEpilationReminderService, EpilationReminderService>();
         services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
 
