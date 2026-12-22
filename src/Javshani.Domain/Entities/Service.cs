@@ -8,6 +8,9 @@ public class Service : BaseEntity
     public int Duration { get; set; }
     public decimal Price { get; set; }
     public string? Description { get; set; }
+
+    /// <summary>პროცედურის NCSP კოდი EHR-ში გადასაცემად.</summary>
+    public string? NcspCode { get; set; }
     public Gender Gender { get; set; } = Gender.Unisex;
     public bool IsActive { get; set; } = true;
     public bool IsDeleted { get; set; }

@@ -26,6 +26,8 @@ public class TenantDbContext : DbContext
     public DbSet<Review> Review { get; set; } = null!;
     public DbSet<EpilationReminderCall> EpilationReminderCall { get; set; } = null!;
     public DbSet<PushSubscription> PushSubscription { get; set; } = null!;
+    public DbSet<VisitRecord> VisitRecord { get; set; } = null!;
+    public DbSet<VisitRecordProcedure> VisitRecordProcedure { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,12 +37,15 @@ public class TenantDbContext : DbContext
             entity.Property(e => e.FirstName).HasMaxLength(200);
             entity.Property(e => e.LastName).HasMaxLength(200);
             entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.HasIndex(e => e.PersonalNumber).IsUnique();
+            entity.Property(e => e.PersonalNumber).HasMaxLength(11);
         });
 
         modelBuilder.Entity<Service>(entity =>
         {
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.NcspCode).HasMaxLength(20);
             entity.Property(e => e.Price).HasColumnType("decimal(10,2)");
         });
 
@@ -240,6 +245,35 @@ public class TenantDbContext : DbContext
             entity.HasOne(e => e.Appointment)
                 .WithOne()
                 .HasForeignKey<Review>(e => e.AppointmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VisitRecord>(entity =>
+        {
+            entity.HasIndex(e => e.AppointmentId).IsUnique();
+            entity.HasIndex(e => e.Status);
+            entity.Property(e => e.PrimaryDiagnosis).HasMaxLength(10);
+            entity.Property(e => e.SecondaryDiagnoses).HasMaxLength(200);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.ExemptReason).HasMaxLength(300);
+            entity.Property(e => e.ExternalNumber).HasMaxLength(100);
+            entity.Property(e => e.UpdatedByName).HasMaxLength(200);
+
+            entity.HasOne(e => e.Appointment)
+                .WithOne()
+                .HasForeignKey<VisitRecord>(e => e.AppointmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VisitRecordProcedure>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.NcspCode).HasMaxLength(20);
+
+            entity.HasOne(e => e.VisitRecord)
+                .WithMany(r => r.Procedures)
+                .HasForeignKey(e => e.VisitRecordId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -814,6 +814,9 @@ public class AppointmentService : IAppointmentService
         var appointment = await _db.Appointment.FindAsync(id)
             ?? throw new NotFoundException("ჯავშანი", id);
 
+        if (await _db.VisitRecord.AnyAsync(r => r.AppointmentId == id && r.Status == VisitRecordStatus.Submitted))
+            throw new ConflictException("ვიზიტი EHR-ში გადაცემულია, ამიტომ ვერ წაიშლება");
+
         _db.Appointment.Remove(appointment);
         await _db.SaveChangesAsync();
     }
