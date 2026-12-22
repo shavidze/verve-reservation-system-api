@@ -70,6 +70,7 @@ public class VisitRecordsController : BaseApiController
         => OkResponse(await _visitRecordService.GetServiceCodesAsync());
 
     [HttpPut("service-codes/{serviceId:int}")]
+    [Authorize(Roles = "SUPERADMIN")]
     public async Task<ActionResult<ApiResponse<ServiceCodeDto>>> SaveServiceCode(
         int serviceId, SaveServiceCodeRequest request)
         => OkResponse(await _visitRecordService.SaveServiceCodeAsync(serviceId, request));

@@ -2,6 +2,7 @@ namespace Javshani.Application.Services;
 
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Javshani.Application.DTOs.VisitRecords;
@@ -20,6 +21,8 @@ public partial class VisitRecordService : IVisitRecordService
     private const int DueSoonDays = 3;
     private const int MaxSecondaryDiagnoses = 10;
     private const int MaxProcedures = 30;
+
+    private const string DuplicatePersonalNumber = "ეს პირადი ნომერი სხვა კლიენტს უკვე აქვს მითითებული";
 
     private const string StatePending = "Pending";
     private const string StateSubmitted = "Submitted";
@@ -134,7 +137,9 @@ public partial class VisitRecordService : IVisitRecordService
         var procedures = (request.Procedures ?? [])
             .Select(p => new VisitProcedureDto(p.Name?.Trim() ?? string.Empty, NormalizeCode(p.NcspCode)))
             .ToList();
-        if (procedures.Count > MaxProcedures)
+        if (procedures.Count == 0)
+            errors["procedures"] = "მიუთითეთ მინიმუმ ერთი პროცედურა";
+        else if (procedures.Count > MaxProcedures)
             errors["procedures"] = $"პროცედურა {MaxProcedures}-ზე მეტი ვერ იქნება";
         else if (procedures.Any(p => p.Name.Length is 0 or > 200))
             errors["procedures"] = "პროცედურის სახელი სავალდებულოა";
@@ -150,16 +155,7 @@ public partial class VisitRecordService : IVisitRecordService
         record.PrimaryDiagnosis = primary;
         record.SecondaryDiagnoses = secondary.Count > 0 ? string.Join(',', secondary) : null;
         record.Notes = notes;
-        record.Procedures.Clear();
-        for (var i = 0; i < procedures.Count; i++)
-        {
-            record.Procedures.Add(new VisitRecordProcedure
-            {
-                Name = procedures[i].Name,
-                NcspCode = procedures[i].NcspCode,
-                SortOrder = i
-            });
-        }
+        SetProcedures(record, procedures);
 
         return await StampAndSaveAsync(record, userId, userName);
     }
@@ -179,6 +175,10 @@ public partial class VisitRecordService : IVisitRecordService
 
         var record = await GetOrCreateRecordAsync(appointmentId);
         EnsureNotSubmitted(record);
+
+        // ჯავშნიდან წამოღებული სიაც ინახება, რომ სერვისის ცვლილებამ გადაცემული ჩანაწერი არ შეცვალოს.
+        if (record.Procedures.Count == 0)
+            SetProcedures(record, visit.EffectiveProcedures);
 
         record.Status = VisitRecordStatus.Submitted;
         record.SubmittedAt = DateTime.UtcNow;
@@ -241,13 +241,13 @@ public partial class VisitRecordService : IVisitRecordService
             throw new ValidationException(errors);
 
         if (number is not null && await _db.Client.AnyAsync(c => c.PersonalNumber == number && c.Id != clientId))
-            throw new ConflictException("ეს პირადი ნომერი სხვა კლიენტს უკვე აქვს მითითებული");
+            throw new ConflictException(DuplicatePersonalNumber);
 
         client.PersonalNumber = number;
         client.BirthDate = request.BirthDate;
         client.HasNoPersonalNumber = request.HasNoPersonalNumber;
         client.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await SaveOrConflictAsync(DuplicatePersonalNumber);
 
         return new PatientIdentityDto(client.PersonalNumber, client.BirthDate, client.HasNoPersonalNumber);
     }
@@ -355,6 +355,36 @@ public partial class VisitRecordService : IVisitRecordService
         return record;
     }
 
+    private static void SetProcedures(VisitRecord record, List<VisitProcedureDto> procedures)
+    {
+        record.Procedures.Clear();
+        for (var i = 0; i < procedures.Count; i++)
+        {
+            record.Procedures.Add(new VisitRecordProcedure
+            {
+                Name = procedures[i].Name,
+                NcspCode = procedures[i].NcspCode,
+                SortOrder = i
+            });
+        }
+    }
+
+    /// <summary>
+    /// ერთდროული შენახვისას უნიკალური ინდექსის შეცდომა კონფლიქტად ბრუნდება. SQL-ის ტექსტი შეიძლება
+    /// პირად ნომერს შეიცავდეს, ამიტომ თავდაპირველი შეცდომა აქედან არ გადის.
+    /// </summary>
+    private async Task SaveOrConflictAsync(string conflictMessage)
+    {
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            throw new ConflictException(conflictMessage);
+        }
+    }
+
     private static void EnsureNotSubmitted(VisitRecord record)
     {
         if (record.Status == VisitRecordStatus.Submitted)
@@ -366,7 +396,7 @@ public partial class VisitRecordService : IVisitRecordService
         record.UpdatedAt = DateTime.UtcNow;
         record.UpdatedByUserId = userId == 0 ? null : userId;
         record.UpdatedByName = userName;
-        await _db.SaveChangesAsync();
+        await SaveOrConflictAsync("ჩანაწერი ახლახან სხვამ შეინახა. გახსენით თავიდან");
 
         _logger.LogInformation(
             "Visit record saved: appointment {AppointmentId}, status {Status}, user {UserId}",
