@@ -12,11 +12,14 @@ using Javshani.Persistence;
 ///   dotnet run --project src/Javshani.Api -- tenant create --slug sense --name "Dental Clinic Sense"
 ///       --industry dental --admin admin --admin-name "ადმინისტრატორი" --host sense.javshani.ge
 ///       --seed seeds/clinic-sense.json
+///   dotnet run --project src/Javshani.Api -- tenant reset-password --slug sense --username admin
 ///
 /// ადმინის პაროლი იკითხება გარემოს ცვლადიდან JAVSHANI_ADMIN_PASSWORD, რომ ბრძანებების ისტორიაში არ დარჩეს.
 /// </summary>
 public static class TenantCli
 {
+    private const int MinPasswordLength = 8;
+
     public static async Task RunAsync(IServiceProvider services, string[] args)
     {
         var command = args.FirstOrDefault();
@@ -35,8 +38,12 @@ public static class TenantCli
                 await SetBrandingAsync(services, ParseOptions(args[1..]));
                 break;
 
+            case "reset-password":
+                await ResetPasswordAsync(services, ParseOptions(args[1..]));
+                break;
+
             default:
-                Console.WriteLine("გამოყენება: tenant migrate | tenant create --slug <slug> --name <name> --industry <aesthetics|dental> --admin <username> [--admin-name <name>] [--host <host>]... [--seed <file.json>] | tenant branding --slug <slug> [--logo-url <url>] [--primary-color <hex>] [--address <text>] [--phone <text>] [--sms-sender <name>] [--public-url <url>]  (empty value clears)");
+                Console.WriteLine("გამოყენება: tenant migrate | tenant create --slug <slug> --name <name> --industry <aesthetics|dental> --admin <username> [--admin-name <name>] [--host <host>]... [--seed <file.json>] | tenant branding --slug <slug> [--logo-url <url>] [--primary-color <hex>] [--address <text>] [--phone <text>] [--sms-sender <name>] [--public-url <url>]  (empty value clears) | tenant reset-password --slug <slug> --username <username>");
                 break;
         }
     }
@@ -65,6 +72,35 @@ public static class TenantCli
         var provisioner = services.GetRequiredService<TenantProvisioner>();
         var tenant = await provisioner.CreateAsync(request);
         Console.WriteLine($"შეიქმნა: {tenant.Name} ({tenant.Slug}), მოდულები: {string.Join(", ", tenant.Modules)}");
+    }
+
+    /// <summary>Sets a new password for an existing user. It does not end sessions that are already open.</summary>
+    private static async Task ResetPasswordAsync(IServiceProvider services, ILookup<string, string> options)
+    {
+        var slug = options["slug"].FirstOrDefault() ?? throw new ArgumentException("--slug is required");
+        var username = options["username"].FirstOrDefault() ?? throw new ArgumentException("--username is required");
+        var password = Environment.GetEnvironmentVariable("JAVSHANI_ADMIN_PASSWORD");
+        if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
+            throw new ArgumentException($"JAVSHANI_ADMIN_PASSWORD must have at least {MinPasswordLength} characters");
+
+        using var scope = services.CreateScope();
+        var tenants = await scope.ServiceProvider.GetRequiredService<ITenantCatalog>().ListActiveAsync();
+        var tenant = tenants.FirstOrDefault(t => t.Slug == slug)
+            ?? throw new ArgumentException($"tenant '{slug}' not found");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var user = await db.User.FirstOrDefaultAsync(u => u.Username == username);
+        if (user is null)
+        {
+            var known = await db.User.OrderBy(u => u.Id).Select(u => u.Username).ToListAsync();
+            throw new ArgumentException($"user '{username}' not found. Users: {string.Join(", ", known)}");
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+        user.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        Console.WriteLine($"Password changed for {username} ({tenant.Slug}).");
     }
 
     /// <summary>Updates branding fields; only the options given change, and an empty value clears a field.</summary>
