@@ -815,13 +815,27 @@ public class AppointmentService : IAppointmentService
     private Task<bool> IsSubmittedToEhrAsync(int appointmentId)
         => _db.VisitRecord.AnyAsync(r => r.AppointmentId == appointmentId && r.Status == VisitRecordStatus.Submitted);
 
-    public async Task DeleteAppointmentAsync(int id)
+    public async Task DeleteAppointmentAsync(int id, int userId, string userName)
     {
         var appointment = await _db.Appointment.FindAsync(id)
             ?? throw new NotFoundException("ჯავშანი", id);
 
         if (await IsSubmittedToEhrAsync(id))
             throw new ConflictException("ვიზიტი EHR-ში გადაცემულია, ამიტომ ვერ წაიშლება");
+
+        // სამედიცინო ჩანაწერი ჯავშანთან ერთად იშლება, ამიტომ წაშლა ჟურნალში რჩება.
+        if (await _db.VisitRecord.AnyAsync(r => r.AppointmentId == id))
+        {
+            _db.VisitRecordAccessLog.Add(new VisitRecordAccessLog
+            {
+                Action = VisitRecordAction.Deleted,
+                UserId = userId == 0 ? null : userId,
+                UserName = userName,
+                AppointmentId = id,
+                ClientId = appointment.ClientId,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
 
         _db.Appointment.Remove(appointment);
         await _db.SaveChangesAsync();

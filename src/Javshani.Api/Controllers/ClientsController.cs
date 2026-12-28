@@ -1,5 +1,6 @@
 namespace Javshani.Api.Controllers;
 
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Javshani.Application.DTOs.Clients;
@@ -37,7 +38,9 @@ public class ClientsController : BaseApiController
     [Authorize(Roles = "SUPERADMIN")]
     public async Task<ActionResult<ApiResponse<bool>>> DeleteClient(int id)
     {
-        await _clientService.DeleteClientAsync(id);
+        var userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+        var userName = User.FindFirstValue("displayName") ?? "";
+        await _clientService.DeleteClientAsync(id, userId, userName);
         return OkResponse(true, "კლიენტი წაიშალა");
     }
 

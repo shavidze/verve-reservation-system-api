@@ -70,6 +70,7 @@ public partial class VisitRecordService : IVisitRecordService
 
         var visits = await LoadAsync(ordered.Skip((page - 1) * pageSize).Take(pageSize));
 
+        // დიაგნოზი სიაში განზრახ არ ბრუნდება: მისი ნახვა ჟურნალში პაციენტის მიხედვით უნდა ჩაიწეროს.
         return new PagedResult<VisitRecordListItemDto>
         {
             Items = visits.Select(v => new VisitRecordListItemDto(
@@ -79,7 +80,6 @@ public partial class VisitRecordService : IVisitRecordService
                 v.SpecialistName,
                 v.End,
                 v.EffectiveProcedures.Select(p => p.Name).ToList(),
-                v.Record?.PrimaryDiagnosis,
                 v.State,
                 v.Deadline,
                 v.DaysLeft,
@@ -106,16 +106,18 @@ public partial class VisitRecordService : IVisitRecordService
             await pending.CountAsync(end => end >= overdueBefore && end < dueSoonBefore));
     }
 
-    public async Task<VisitRecordDetailDto> GetByAppointmentAsync(int appointmentId)
+    public async Task<VisitRecordDetailDto> GetByAppointmentAsync(int appointmentId, int userId, string userName)
     {
         var visit = await LoadVisitAsync(appointmentId);
+        AddLog(VisitRecordAction.Viewed, userId, userName, appointmentId, visit.ClientId);
+        await _db.SaveChangesAsync();
         return ToDetail(visit);
     }
 
     public async Task<VisitRecordDetailDto> SaveAsync(
         int appointmentId, SaveVisitRecordRequest request, int userId, string userName)
     {
-        await LoadVisitAsync(appointmentId);
+        var visit = await LoadVisitAsync(appointmentId);
 
         var errors = new Dictionary<string, string>();
 
@@ -157,7 +159,7 @@ public partial class VisitRecordService : IVisitRecordService
         record.Notes = notes;
         SetProcedures(record, procedures);
 
-        return await StampAndSaveAsync(record, userId, userName);
+        return await StampAndSaveAsync(record, visit.ClientId, VisitRecordAction.Saved, userId, userName);
     }
 
     public async Task<VisitRecordDetailDto> MarkSubmittedAsync(
@@ -183,13 +185,13 @@ public partial class VisitRecordService : IVisitRecordService
         record.Status = VisitRecordStatus.Submitted;
         record.SubmittedAt = DateTime.UtcNow;
         record.ExternalNumber = externalNumber;
-        return await StampAndSaveAsync(record, userId, userName);
+        return await StampAndSaveAsync(record, visit.ClientId, VisitRecordAction.Submitted, userId, userName);
     }
 
     public async Task<VisitRecordDetailDto> MarkExemptAsync(
         int appointmentId, MarkExemptRequest request, int userId, string userName)
     {
-        await LoadVisitAsync(appointmentId);
+        var visit = await LoadVisitAsync(appointmentId);
 
         var reason = NullIfBlank(request.Reason)
             ?? throw new ValidationException("reason", "მიზეზი სავალდებულოა");
@@ -201,28 +203,35 @@ public partial class VisitRecordService : IVisitRecordService
 
         record.Status = VisitRecordStatus.Exempt;
         record.ExemptReason = reason;
-        return await StampAndSaveAsync(record, userId, userName);
+        return await StampAndSaveAsync(record, visit.ClientId, VisitRecordAction.Exempted, userId, userName);
     }
 
     public async Task<VisitRecordDetailDto> ReopenAsync(int appointmentId, int userId, string userName)
     {
-        await LoadVisitAsync(appointmentId);
+        var visit = await LoadVisitAsync(appointmentId);
 
         var record = await GetOrCreateRecordAsync(appointmentId);
         record.Status = VisitRecordStatus.Draft;
         record.SubmittedAt = null;
         record.ExemptReason = null;
-        return await StampAndSaveAsync(record, userId, userName);
+        return await StampAndSaveAsync(record, visit.ClientId, VisitRecordAction.Reopened, userId, userName);
     }
 
-    public async Task<PatientIdentityDto> GetPatientAsync(int clientId)
-        => await _db.Client.AsNoTracking()
+    public async Task<PatientIdentityDto> GetPatientAsync(int clientId, int userId, string userName)
+    {
+        var patient = await _db.Client.AsNoTracking()
             .Where(c => c.Id == clientId)
             .Select(c => new PatientIdentityDto(c.PersonalNumber, c.BirthDate, c.HasNoPersonalNumber))
             .FirstOrDefaultAsync()
             ?? throw new NotFoundException("კლიენტი", clientId);
 
-    public async Task<PatientIdentityDto> SavePatientAsync(int clientId, PatientIdentityDto request)
+        AddLog(VisitRecordAction.PatientViewed, userId, userName, clientId: clientId);
+        await _db.SaveChangesAsync();
+        return patient;
+    }
+
+    public async Task<PatientIdentityDto> SavePatientAsync(
+        int clientId, PatientIdentityDto request, int userId, string userName)
     {
         var client = await _db.Client.FindAsync(clientId)
             ?? throw new NotFoundException("კლიენტი", clientId);
@@ -247,6 +256,7 @@ public partial class VisitRecordService : IVisitRecordService
         client.BirthDate = request.BirthDate;
         client.HasNoPersonalNumber = request.HasNoPersonalNumber;
         client.UpdatedAt = DateTime.UtcNow;
+        AddLog(VisitRecordAction.PatientSaved, userId, userName, clientId: clientId);
         await SaveOrConflictAsync(DuplicatePersonalNumber);
 
         return new PatientIdentityDto(client.PersonalNumber, client.BirthDate, client.HasNoPersonalNumber);
@@ -274,6 +284,63 @@ public partial class VisitRecordService : IVisitRecordService
 
         return new ServiceCodeDto(service.Id, service.Name, service.NcspCode);
     }
+
+    public async Task<PagedResult<VisitRecordAccessLogDto>> GetAccessLogAsync(VisitRecordAccessLogFilterRequest filter)
+    {
+        var page = Math.Max(1, filter.Page);
+        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+        var query = _db.VisitRecordAccessLog.AsNoTracking();
+        if (filter.ChangesOnly)
+        {
+            query = query.Where(l => l.Action != VisitRecordAction.Viewed
+                && l.Action != VisitRecordAction.PatientViewed);
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(l => l.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(l => new VisitRecordAccessLogDto
+            {
+                Id = l.Id,
+                CreatedAt = l.CreatedAt,
+                Action = l.Action.ToString(),
+                UserName = l.UserName,
+                AppointmentId = l.AppointmentId,
+                VisitStart = _db.Appointment
+                    .Where(a => a.Id == l.AppointmentId)
+                    .Select(a => (DateTime?)a.StartTime)
+                    .FirstOrDefault(),
+                ClientId = l.ClientId,
+                ClientName = _db.Client
+                    .Where(c => c.Id == l.ClientId)
+                    .Select(c => (c.FirstName + " " + c.LastName).Trim())
+                    .FirstOrDefault()
+            })
+            .ToListAsync();
+
+        return new PagedResult<VisitRecordAccessLogDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+    }
+
+    /// <summary>ჟურნალი იმავე SaveChanges-ით ინახება, რომ ცვლილება მის გარეშე ვერ ჩაიწეროს.</summary>
+    private void AddLog(
+        VisitRecordAction action, int userId, string userName, int? appointmentId = null, int? clientId = null)
+        => _db.VisitRecordAccessLog.Add(new VisitRecordAccessLog
+        {
+            Action = action,
+            UserId = userId == 0 ? null : userId,
+            UserName = userName,
+            AppointmentId = appointmentId,
+            ClientId = clientId,
+            CreatedAt = DateTime.UtcNow
+        });
 
     private IQueryable<VisitRow> CompletedVisits()
         => from a in _db.Appointment.AsNoTracking()
@@ -391,18 +458,20 @@ public partial class VisitRecordService : IVisitRecordService
             throw new ConflictException("ჩანაწერი უკვე გადაცემულია. შესაცვლელად ჯერ ხელახლა გახსენით");
     }
 
-    private async Task<VisitRecordDetailDto> StampAndSaveAsync(VisitRecord record, int userId, string userName)
+    private async Task<VisitRecordDetailDto> StampAndSaveAsync(
+        VisitRecord record, int clientId, VisitRecordAction action, int userId, string userName)
     {
         record.UpdatedAt = DateTime.UtcNow;
         record.UpdatedByUserId = userId == 0 ? null : userId;
         record.UpdatedByName = userName;
+        AddLog(action, userId, userName, record.AppointmentId, clientId);
         await SaveOrConflictAsync("ჩანაწერი ახლახან სხვამ შეინახა. გახსენით თავიდან");
 
         _logger.LogInformation(
             "Visit record saved: appointment {AppointmentId}, status {Status}, user {UserId}",
             record.AppointmentId, record.Status, userId);
 
-        return await GetByAppointmentAsync(record.AppointmentId);
+        return ToDetail(await LoadVisitAsync(record.AppointmentId));
     }
 
     private static VisitRecordDetailDto ToDetail(Visit v) => new(
