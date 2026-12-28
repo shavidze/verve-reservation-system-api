@@ -14,6 +14,8 @@ public interface IVisitRecordService
     Task<VisitRecordDetailDto> ReopenAsync(int appointmentId, int userId, string userName);
     Task<PatientIdentityDto> GetPatientAsync(int clientId, int userId, string userName);
     Task<PatientIdentityDto> SavePatientAsync(int clientId, PatientIdentityDto request, int userId, string userName);
+    Task<List<DoctorIdentityDto>> GetDoctorsAsync(int userId, string userName);
+    Task<DoctorIdentityDto> SaveDoctorAsync(int specialistId, SaveDoctorIdentityRequest request, int userId, string userName);
     Task<PagedResult<VisitRecordAccessLogDto>> GetAccessLogAsync(VisitRecordAccessLogFilterRequest filter);
     Task<List<ServiceCodeDto>> GetServiceCodesAsync();
     Task<ServiceCodeDto> SaveServiceCodeAsync(int serviceId, SaveServiceCodeRequest request);

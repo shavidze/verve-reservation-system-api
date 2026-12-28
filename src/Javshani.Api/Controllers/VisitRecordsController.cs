@@ -71,6 +71,17 @@ public class VisitRecordsController : BaseApiController
         int clientId, PatientIdentityDto request)
         => OkResponse(await _visitRecordService.SavePatientAsync(clientId, request, UserId, UserName));
 
+    [HttpGet("doctors")]
+    [Authorize(Roles = "SUPERADMIN")]
+    public async Task<ActionResult<ApiResponse<List<DoctorIdentityDto>>>> GetDoctors()
+        => OkResponse(await _visitRecordService.GetDoctorsAsync(UserId, UserName));
+
+    [HttpPut("doctors/{specialistId:int}")]
+    [Authorize(Roles = "SUPERADMIN")]
+    public async Task<ActionResult<ApiResponse<DoctorIdentityDto>>> SaveDoctor(
+        int specialistId, SaveDoctorIdentityRequest request)
+        => OkResponse(await _visitRecordService.SaveDoctorAsync(specialistId, request, UserId, UserName));
+
     [HttpGet("service-codes")]
     public async Task<ActionResult<ApiResponse<List<ServiceCodeDto>>>> GetServiceCodes()
         => OkResponse(await _visitRecordService.GetServiceCodesAsync());
