@@ -51,4 +51,13 @@ dotnet Javshani.Api.dll tenant create --slug sense --name "Dental Clinic Sense" 
   --industry dental --admin admin --seed seeds/clinic-sense.json
 ```
 
+დავიწყებული პაროლის შეცვლა იმავე კონსოლიდან:
+
+```bash
+cd /home/site/wwwroot
+read -rs JAVSHANI_ADMIN_PASSWORD && export JAVSHANI_ADMIN_PASSWORD
+dotnet Javshani.Api.dll tenant reset-password --slug sense --username admin
+unset JAVSHANI_ADMIN_PASSWORD
+```
+
 ბაზა იქმნება `Tenancy__NewDatabaseOptions`-ის მიხედვით (Basic ან pool).
