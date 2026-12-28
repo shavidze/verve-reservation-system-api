@@ -7,6 +7,7 @@ using Javshani.Application.Interfaces;
 using Javshani.Common.Exceptions;
 using Javshani.Common.Models;
 using Javshani.Domain.Entities;
+using Javshani.Domain.Enums;
 using Javshani.Persistence;
 
 public class ClientService : IClientService
@@ -140,7 +141,7 @@ public class ClientService : IClientService
         };
     }
 
-    public async Task DeleteClientAsync(int id)
+    public async Task DeleteClientAsync(int id, int userId, string userName)
     {
         var client = await _db.Client.FindAsync(id)
             ?? throw new NotFoundException("კლიენტი", id);
@@ -149,6 +150,18 @@ public class ClientService : IClientService
             || await _db.EpilationReminderCall.AnyAsync(c => c.ClientId == id);
         if (hasHistory)
             throw new ConflictException("კლიენტს ჯავშნები აქვს, ამიტომ ვერ წაიშლება");
+
+        if (client.PersonalNumber is not null || client.BirthDate is not null)
+        {
+            _db.VisitRecordAccessLog.Add(new VisitRecordAccessLog
+            {
+                Action = VisitRecordAction.PatientDeleted,
+                UserId = userId == 0 ? null : userId,
+                UserName = userName,
+                ClientId = id,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
 
         _db.Client.Remove(client);
         await _db.SaveChangesAsync();

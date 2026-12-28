@@ -53,7 +53,9 @@ public class AppointmentsController : BaseApiController
     [Authorize(Roles = "SUPERADMIN")]
     public async Task<ActionResult<ApiResponse<bool>>> DeleteAppointment(int id)
     {
-        await _appointmentService.DeleteAppointmentAsync(id);
+        var userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+        var userName = User.FindFirstValue("displayName") ?? "";
+        await _appointmentService.DeleteAppointmentAsync(id, userId, userName);
         return OkResponse(true, "ჯავშანი წაიშალა");
     }
 

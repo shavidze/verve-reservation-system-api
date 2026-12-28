@@ -28,6 +28,7 @@ public class TenantDbContext : DbContext
     public DbSet<PushSubscription> PushSubscription { get; set; } = null!;
     public DbSet<VisitRecord> VisitRecord { get; set; } = null!;
     public DbSet<VisitRecordProcedure> VisitRecordProcedure { get; set; } = null!;
+    public DbSet<VisitRecordAccessLog> VisitRecordAccessLog { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -275,6 +276,13 @@ public class TenantDbContext : DbContext
                 .WithMany(r => r.Procedures)
                 .HasForeignKey(e => e.VisitRecordId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VisitRecordAccessLog>(entity =>
+        {
+            entity.HasIndex(e => e.CreatedAt);
+            entity.Property(e => e.Action).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.UserName).HasMaxLength(200);
         });
 
         modelBuilder.Entity<EpilationReminderCall>(entity =>

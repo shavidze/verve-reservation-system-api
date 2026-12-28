@@ -33,9 +33,15 @@ public class VisitRecordsController : BaseApiController
     public async Task<ActionResult<ApiResponse<VisitRecordSummaryDto>>> GetSummary()
         => OkResponse(await _visitRecordService.GetSummaryAsync());
 
+    [HttpGet("access-log")]
+    [Authorize(Roles = "SUPERADMIN")]
+    public async Task<ActionResult<ApiResponse<PagedResult<VisitRecordAccessLogDto>>>> GetAccessLog(
+        [FromQuery] VisitRecordAccessLogFilterRequest filter)
+        => OkResponse(await _visitRecordService.GetAccessLogAsync(filter));
+
     [HttpGet("{appointmentId:int}")]
     public async Task<ActionResult<ApiResponse<VisitRecordDetailDto>>> GetByAppointment(int appointmentId)
-        => OkResponse(await _visitRecordService.GetByAppointmentAsync(appointmentId));
+        => OkResponse(await _visitRecordService.GetByAppointmentAsync(appointmentId, UserId, UserName));
 
     [HttpPut("{appointmentId:int}")]
     public async Task<ActionResult<ApiResponse<VisitRecordDetailDto>>> Save(
@@ -58,12 +64,12 @@ public class VisitRecordsController : BaseApiController
 
     [HttpGet("patients/{clientId:int}")]
     public async Task<ActionResult<ApiResponse<PatientIdentityDto>>> GetPatient(int clientId)
-        => OkResponse(await _visitRecordService.GetPatientAsync(clientId));
+        => OkResponse(await _visitRecordService.GetPatientAsync(clientId, UserId, UserName));
 
     [HttpPut("patients/{clientId:int}")]
     public async Task<ActionResult<ApiResponse<PatientIdentityDto>>> SavePatient(
         int clientId, PatientIdentityDto request)
-        => OkResponse(await _visitRecordService.SavePatientAsync(clientId, request));
+        => OkResponse(await _visitRecordService.SavePatientAsync(clientId, request, UserId, UserName));
 
     [HttpGet("service-codes")]
     public async Task<ActionResult<ApiResponse<List<ServiceCodeDto>>>> GetServiceCodes()

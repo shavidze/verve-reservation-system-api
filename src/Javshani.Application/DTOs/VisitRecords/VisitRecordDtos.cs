@@ -8,7 +8,6 @@ public record VisitRecordListItemDto(
     string? SpecialistName,
     DateTime VisitEnd,
     List<string> Procedures,
-    string? PrimaryDiagnosis,
     string State,
     DateOnly Deadline,
     int DaysLeft,
@@ -58,3 +57,18 @@ public record MarkSubmittedRequest(string? ExternalNumber);
 public record MarkExemptRequest(string? Reason);
 
 public record SaveServiceCodeRequest(string? NcspCode);
+
+/// <summary>Action: VisitRecordAction-ის მნიშვნელობა. ClientName და VisitStart ცარიელია, თუ კლიენტი ან ჯავშანი წაშლილია.</summary>
+public class VisitRecordAccessLogDto
+{
+    public int Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string Action { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public int? AppointmentId { get; set; }
+    public DateTime? VisitStart { get; set; }
+    public int? ClientId { get; set; }
+    public string? ClientName { get; set; }
+}
+
+public record VisitRecordAccessLogFilterRequest(int Page = 1, int PageSize = 20, bool ChangesOnly = false);
