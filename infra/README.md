@@ -71,7 +71,9 @@ TCP-ს ატარებს: TLS API-დან სამინისტრო�
 
 1. Web App → Settings → Properties → **Outbound IP addresses** და **Additional outbound IP addresses**.
 2. VPS-ზე, root-ით: `bash ehr-relay.sh <ip1> <ip2> ...` (`infra/ehr-relay.sh`).
+   პროვაიდერის firewall-ში შემომავალი TCP 443 ღია უნდა იყოს.
 3. Web App → Environment variables → `Ehr__Relay` = `<VPS-ის IP>:443`.
+   Bicep-ის ხელახლა გაშვებისას იგივე მნიშვნელობა გადაეცით (`-p ehrRelay=<VPS-ის IP>:443`), თორემ წაიშლება.
 4. შემოწმება: EHR ჩანაწერები → კავშირი → კავშირის შემოწმება.
 
 თუ Web App-ის IP-ები შეიცვალა (სხვა რეგიონი ან tier), მე-2 ნაბიჯი ახალი სიით გაიმეორეთ.

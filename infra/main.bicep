@@ -35,6 +35,9 @@ param smsOfficeApiKey string = ''
 
 param smsSender string = ''
 
+@description('EHR relay in Georgia as host:port, see README section 4. Empty means a direct connection.')
+param ehrRelay string = ''
+
 var suffix = uniqueString(resourceGroup().id)
 var sqlServerName = '${prefix}-sql-${suffix}'
 var webAppName = '${prefix}-api-${suffix}'
@@ -136,6 +139,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'Jwt__SecretKey', value: jwtSecret }
         { name: 'SmsOffice__ApiKey', value: smsOfficeApiKey }
         { name: 'SmsOffice__Sender', value: smsSender }
+        { name: 'Ehr__Relay', value: ehrRelay }
       ], corsSettings)
     }
   }

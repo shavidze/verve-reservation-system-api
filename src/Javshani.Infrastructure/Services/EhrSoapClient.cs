@@ -80,7 +80,8 @@ public class EhrSoapClient : IEhrClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _logger.LogWarning("EHR {Method} unreachable: {Error}", method, ex.GetType().Name);
+            _logger.LogWarning("EHR {Method} unreachable: {Error} {Reason}",
+                method, ex.GetType().Name, (ex as HttpRequestException)?.HttpRequestError);
             throw new BusinessException("EHR სერვისს ვერ დავუკავშირდით. სცადეთ მოგვიანებით", BadGateway);
         }
         catch (XmlException)
