@@ -37,9 +37,15 @@ public record VisitRecordDetailDto(
     string? UpdatedByName,
     List<string> Missing);
 
-public record VisitProcedureDto(string Name, string? NcspCode);
+public record VisitProcedureDto(string Name, string? NcspCode, decimal? Price);
 
 public record PatientIdentityDto(string? PersonalNumber, DateOnly? BirthDate, bool HasNoPersonalNumber);
+
+/// <summary>ექიმის მონაცემები, რომლებსაც EHR ითხოვს.</summary>
+public record DoctorIdentityDto(
+    int SpecialistId, string Name, bool IsActive, string? PersonalNumber, DateOnly? BirthDate);
+
+public record SaveDoctorIdentityRequest(string? PersonalNumber, DateOnly? BirthDate);
 
 public record ServiceCodeDto(int ServiceId, string Name, string? NcspCode);
 
@@ -69,6 +75,8 @@ public class VisitRecordAccessLogDto
     public DateTime? VisitStart { get; set; }
     public int? ClientId { get; set; }
     public string? ClientName { get; set; }
+    public int? SpecialistId { get; set; }
+    public string? SpecialistName { get; set; }
 }
 
 public record VisitRecordAccessLogFilterRequest(int Page = 1, int PageSize = 20, bool ChangesOnly = false);

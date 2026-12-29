@@ -14,4 +14,5 @@ public class VisitRecordAccessLog : BaseEntity
     public string UserName { get; set; } = string.Empty;
     public int? AppointmentId { get; set; }
     public int? ClientId { get; set; }
+    public int? SpecialistId { get; set; }
 }

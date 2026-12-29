@@ -10,5 +10,7 @@ public enum VisitRecordAction
     PatientViewed,
     PatientSaved,
     Deleted,
-    PatientDeleted
+    PatientDeleted,
+    DoctorsViewed,
+    DoctorSaved
 }

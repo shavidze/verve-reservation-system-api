@@ -115,6 +115,8 @@ public class TenantDbContext : DbContext
             entity.Property(e => e.Specialty).HasMaxLength(200);
             entity.Property(e => e.Color).HasMaxLength(7);
             entity.Property(e => e.CommissionRate).HasColumnType("decimal(5,2)");
+            entity.HasIndex(e => e.PersonalNumber).IsUnique();
+            entity.Property(e => e.PersonalNumber).HasMaxLength(11);
         });
 
         modelBuilder.Entity<SpecialistService>(entity =>
@@ -272,6 +274,7 @@ public class TenantDbContext : DbContext
         {
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.NcspCode).HasMaxLength(20);
+            entity.Property(e => e.Price).HasColumnType("decimal(10,2)");
 
             entity.HasOne(e => e.VisitRecord)
                 .WithMany(r => r.Procedures)

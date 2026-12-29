@@ -24,6 +24,9 @@ public partial class VisitRecordService : IVisitRecordService
 
     private const string DuplicatePersonalNumber = "ეს პირადი ნომერი სხვა კლიენტს უკვე აქვს მითითებული";
 
+    private const string DuplicateDoctorNumber = "ეს პირადი ნომერი სხვა ექიმს უკვე აქვს მითითებული";
+    private const decimal MaxPrice = 1_000_000m;
+
     private const string StatePending = "Pending";
     private const string StateSubmitted = "Submitted";
     private const string StateExempt = "Exempt";
@@ -137,7 +140,7 @@ public partial class VisitRecordService : IVisitRecordService
             errors["notes"] = "შენიშვნა ძალიან გრძელია";
 
         var procedures = (request.Procedures ?? [])
-            .Select(p => new VisitProcedureDto(p.Name?.Trim() ?? string.Empty, NormalizeCode(p.NcspCode)))
+            .Select(p => new VisitProcedureDto(p.Name?.Trim() ?? string.Empty, NormalizeCode(p.NcspCode), p.Price))
             .ToList();
         if (procedures.Count == 0)
             errors["procedures"] = "მიუთითეთ მინიმუმ ერთი პროცედურა";
@@ -147,6 +150,9 @@ public partial class VisitRecordService : IVisitRecordService
             errors["procedures"] = "პროცედურის სახელი სავალდებულოა";
         else if (procedures.Any(p => p.NcspCode is not null && !NcspPattern().IsMatch(p.NcspCode)))
             errors["procedures"] = "პროცედურის NCSP კოდი არასწორია";
+        else if (procedures.Any(p => p.Price is { } price
+            && (price < 0 || price > MaxPrice || decimal.Round(price, 2) != price)))
+            errors["procedures"] = "პროცედურის ფასი არასწორია";
 
         if (errors.Count > 0)
             throw new ValidationException(errors);
@@ -237,17 +243,7 @@ public partial class VisitRecordService : IVisitRecordService
             ?? throw new NotFoundException("კლიენტი", clientId);
 
         var number = request.HasNoPersonalNumber ? null : NullIfBlank(request.PersonalNumber);
-        var errors = new Dictionary<string, string>();
-
-        if (number is not null && !PersonalNumberPattern().IsMatch(number))
-            errors["personalNumber"] = "პირადი ნომერი 11 ციფრისგან უნდა შედგებოდეს";
-
-        var today = DateOnly.FromDateTime(TimeZoneHelper.ToTbilisi(DateTime.UtcNow));
-        if (request.BirthDate is { } birthDate && (birthDate > today || birthDate.Year < 1900))
-            errors["birthDate"] = "დაბადების თარიღი არასწორია";
-
-        if (errors.Count > 0)
-            throw new ValidationException(errors);
+        EnsureValidIdentity(number, request.BirthDate);
 
         if (number is not null && await _db.Client.AnyAsync(c => c.PersonalNumber == number && c.Id != clientId))
             throw new ConflictException(DuplicatePersonalNumber);
@@ -260,6 +256,63 @@ public partial class VisitRecordService : IVisitRecordService
         await SaveOrConflictAsync(DuplicatePersonalNumber);
 
         return new PatientIdentityDto(client.PersonalNumber, client.BirthDate, client.HasNoPersonalNumber);
+    }
+
+    public async Task<List<DoctorIdentityDto>> GetDoctorsAsync(int userId, string userName)
+    {
+        var doctors = await _db.Specialist.AsNoTracking()
+            // გამორთულ ექიმსაც შეიძლება გადასაცემი ვიზიტი ჰქონდეს ან პირადი ნომერი ეკავოს.
+            .Where(s => s.IsActive || s.PersonalNumber != null || s.Appointments.Any())
+            .OrderByDescending(s => s.IsActive).ThenBy(s => s.SortOrder).ThenBy(s => s.Id)
+            .Select(s => new DoctorIdentityDto(
+                s.Id, (s.FirstName + " " + s.LastName).Trim(), s.IsActive, s.PersonalNumber, s.BirthDate))
+            .ToListAsync();
+
+        AddLog(VisitRecordAction.DoctorsViewed, userId, userName);
+        await _db.SaveChangesAsync();
+        return doctors;
+    }
+
+    public async Task<DoctorIdentityDto> SaveDoctorAsync(
+        int specialistId, SaveDoctorIdentityRequest request, int userId, string userName)
+    {
+        var specialist = await _db.Specialist.FindAsync(specialistId)
+            ?? throw new NotFoundException("სპეციალისტი", specialistId);
+
+        var number = NullIfBlank(request.PersonalNumber);
+        EnsureValidIdentity(number, request.BirthDate);
+
+        if (number is not null
+            && await _db.Specialist.AnyAsync(s => s.PersonalNumber == number && s.Id != specialistId))
+            throw new ConflictException(DuplicateDoctorNumber);
+
+        specialist.PersonalNumber = number;
+        specialist.BirthDate = request.BirthDate;
+        specialist.UpdatedAt = DateTime.UtcNow;
+        AddLog(VisitRecordAction.DoctorSaved, userId, userName, specialistId: specialistId);
+        await SaveOrConflictAsync(DuplicateDoctorNumber);
+
+        return new DoctorIdentityDto(
+            specialist.Id,
+            $"{specialist.FirstName} {specialist.LastName}".Trim(),
+            specialist.IsActive,
+            specialist.PersonalNumber,
+            specialist.BirthDate);
+    }
+
+    private static void EnsureValidIdentity(string? personalNumber, DateOnly? birthDate)
+    {
+        var errors = new Dictionary<string, string>();
+
+        if (personalNumber is not null && !PersonalNumberPattern().IsMatch(personalNumber))
+            errors["personalNumber"] = "პირადი ნომერი 11 ციფრისგან უნდა შედგებოდეს";
+
+        var today = DateOnly.FromDateTime(TimeZoneHelper.ToTbilisi(DateTime.UtcNow));
+        if (birthDate is { } date && (date > today || date.Year < 1900))
+            errors["birthDate"] = "დაბადების თარიღი არასწორია";
+
+        if (errors.Count > 0)
+            throw new ValidationException(errors);
     }
 
     public async Task<List<ServiceCodeDto>> GetServiceCodesAsync()
@@ -294,7 +347,8 @@ public partial class VisitRecordService : IVisitRecordService
         if (filter.ChangesOnly)
         {
             query = query.Where(l => l.Action != VisitRecordAction.Viewed
-                && l.Action != VisitRecordAction.PatientViewed);
+                && l.Action != VisitRecordAction.PatientViewed
+                && l.Action != VisitRecordAction.DoctorsViewed);
         }
 
         var totalCount = await query.CountAsync();
@@ -316,6 +370,11 @@ public partial class VisitRecordService : IVisitRecordService
                 ClientName = _db.Client
                     .Where(c => c.Id == l.ClientId)
                     .Select(c => (c.FirstName + " " + c.LastName).Trim())
+                    .FirstOrDefault(),
+                SpecialistId = l.SpecialistId,
+                SpecialistName = _db.Specialist
+                    .Where(s => s.Id == l.SpecialistId)
+                    .Select(s => (s.FirstName + " " + s.LastName).Trim())
                     .FirstOrDefault()
             })
             .ToListAsync();
@@ -331,7 +390,8 @@ public partial class VisitRecordService : IVisitRecordService
 
     /// <summary>ჟურნალი იმავე SaveChanges-ით ინახება, რომ ცვლილება მის გარეშე ვერ ჩაიწეროს.</summary>
     private void AddLog(
-        VisitRecordAction action, int userId, string userName, int? appointmentId = null, int? clientId = null)
+        VisitRecordAction action, int userId, string userName,
+        int? appointmentId = null, int? clientId = null, int? specialistId = null)
         => _db.VisitRecordAccessLog.Add(new VisitRecordAccessLog
         {
             Action = action,
@@ -339,6 +399,7 @@ public partial class VisitRecordService : IVisitRecordService
             UserName = userName,
             AppointmentId = appointmentId,
             ClientId = clientId,
+            SpecialistId = specialistId,
             CreatedAt = DateTime.UtcNow
         });
 
@@ -388,13 +449,15 @@ public partial class VisitRecordService : IVisitRecordService
                 Start = v.Appointment.StartTime,
                 End = v.Appointment.EndTime,
                 Record = v.Record,
-                MainService = new VisitProcedureDto(v.Appointment.Service.Name, v.Appointment.Service.NcspCode),
+                // ჯავშანში 0 ნიშნავს, რომ სერვისს ფასი არ აქვს მითითებული, ამიტომ EHR-ისთვის ცარიელი რჩება.
+                MainService = new VisitProcedureDto(v.Appointment.Service.Name, v.Appointment.Service.NcspCode,
+                    v.Appointment.Service.Price > 0 ? v.Appointment.Service.Price : null),
                 BookedServices = v.Appointment.AppointmentServices
                     .OrderBy(s => s.SortOrder)
-                    .Select(s => new VisitProcedureDto(s.Service.Name, s.Service.NcspCode)).ToList(),
+                    .Select(s => new VisitProcedureDto(s.Service.Name, s.Service.NcspCode, s.Price > 0 ? s.Price : null)).ToList(),
                 RecordedProcedures = v.Record!.Procedures
                     .OrderBy(p => p.SortOrder)
-                    .Select(p => new VisitProcedureDto(p.Name, p.NcspCode)).ToList()
+                    .Select(p => new VisitProcedureDto(p.Name, p.NcspCode, p.Price)).ToList()
             })
             .AsSplitQuery()
             .ToListAsync();
@@ -431,6 +494,7 @@ public partial class VisitRecordService : IVisitRecordService
             {
                 Name = procedures[i].Name,
                 NcspCode = procedures[i].NcspCode,
+                Price = procedures[i].Price,
                 SortOrder = i
             });
         }

@@ -13,6 +13,10 @@ public class Specialist : BaseEntity
     /// <summary>საკომისიო პროცენტი (0–100) — რამდენ პროცენტში ზის სპეციალისტი პროცედურის ღირებულებაზე.</summary>
     public decimal CommissionRate { get; set; }
 
+    /// <summary>EHR-ში ექიმი პირადი ნომრით და დაბადების თარიღით იდენტიფიცირდება. სპეციალისტის ჩვეულებრივ DTO-ებში არ ბრუნდება.</summary>
+    public string? PersonalNumber { get; set; }
+    public DateOnly? BirthDate { get; set; }
+
     public ICollection<SpecialistWorkingDate> WorkingDates { get; set; } = [];
     public ICollection<SpecialistService> SpecialistServices { get; set; } = [];
     public ICollection<Appointment> Appointments { get; set; } = [];
