@@ -61,3 +61,17 @@ unset JAVSHANI_ADMIN_PASSWORD
 ```
 
 ბაზა იქმნება `Tenancy__NewDatabaseOptions`-ის მიხედვით (Basic ან pool).
+
+
+## 4. EHR შუამავალი (საქართველოს სერვერი)
+
+სამინისტროს სერვისი `ehrsvc.moh.gov.ge` უცხოური IP-დან არ იხსნება, ხოლო API პოლონეთშია. ამიტომ
+EHR-ის მოთხოვნები საქართველოში მდებარე პატარა VPS-ს გაივლის (Debian ან Ubuntu). შუამავალი მხოლოდ
+TCP-ს ატარებს: TLS API-დან სამინისტრომდეა, ის მონაცემებს ვერ კითხულობს და არ ინახავს.
+
+1. Web App → Settings → Properties → **Outbound IP addresses** და **Additional outbound IP addresses**.
+2. VPS-ზე, root-ით: `bash ehr-relay.sh <ip1> <ip2> ...` (`infra/ehr-relay.sh`).
+3. Web App → Environment variables → `Ehr__Relay` = `<VPS-ის IP>:443`.
+4. შემოწმება: EHR ჩანაწერები → კავშირი → კავშირის შემოწმება.
+
+თუ Web App-ის IP-ები შეიცვალა (სხვა რეგიონი ან tier), მე-2 ნაბიჯი ახალი სიით გაიმეორეთ.
