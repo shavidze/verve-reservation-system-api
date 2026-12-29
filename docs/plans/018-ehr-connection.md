@@ -34,3 +34,11 @@ Nothing in step 1 sends patient data.
 
 Save the connection, then download the classifiers. A wrong password must show the service's
 message. An ADMIN must get 403. The password must not appear in logs or in any response.
+
+## Relay (2026-12-29)
+
+The EHR service is unreachable from outside Georgia: a TCP check from more than 60 locations in over
+30 countries timed out, and so does the Azure Web App. `Ehr:Relay` (`host:port`) makes the EHR client
+connect through a small server in Georgia (`infra/ehr-relay.sh`, steps in `infra/README.md`). The
+relay forwards TCP only. TLS is still verified against the ministry's host name, and an http service
+URL is refused when a relay is set. Empty means a direct connection, as before.

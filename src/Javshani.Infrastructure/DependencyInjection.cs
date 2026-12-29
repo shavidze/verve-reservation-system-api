@@ -25,10 +25,16 @@ public static class DependencyInjection
         services.Configure<EhrSettings>(configuration.GetSection("Ehr"));
         services.AddHttpClient<IEhrClient, EhrSoapClient>(client => client.Timeout = TimeSpan.FromSeconds(60))
             // cookie ორგანიზაციებს შორის არ უნდა გადავიდეს, ხოლო redirect პაროლს სხვა მისამართზე გაგზავნიდა.
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            .ConfigurePrimaryHttpMessageHandler(sp =>
             {
-                UseCookies = false,
-                AllowAutoRedirect = false
+                var handler = new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false };
+                if (sp.GetRequiredService<IOptions<EhrSettings>>().Value.Relay is { Length: > 0 } value)
+                {
+                    var relay = EhrRelay.Parse(value);
+                    handler.UseProxy = false;
+                    handler.ConnectCallback = (context, ct) => EhrRelay.ConnectAsync(relay, context, ct);
+                }
+                return handler;
             });
 
         // Azure App Service გასაღებებს მუდმივ HOME დისკზე ინახავს; სახელი მუდმივია, რომ deploy-მა არ შეცვალოს.
